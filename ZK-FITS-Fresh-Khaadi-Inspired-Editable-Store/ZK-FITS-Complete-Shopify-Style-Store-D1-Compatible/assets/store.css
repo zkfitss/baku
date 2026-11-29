@@ -80,27 +80,31 @@ img {
   border: 0;
 }
 
-/* CUSTOMIZABLE ANNOUNCEMENT TICKER — seamless, gap-free infinite loop */
+/* CUSTOMIZABLE ANNOUNCEMENT TICKER — full, unbroken messages + seamless loop */
 .announcement-bar {
-  min-height: 34px;
+  min-height: 38px;
   padding: 0;
   overflow: hidden;
   background: #292522;
   color: #fff;
   display: flex;
   align-items: center;
+  isolation: isolate;
 }
 .announcement-ticker {
+  display: block;
   width: 100%;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
 }
 .announcement-track {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   width: max-content;
   max-width: none;
-  animation: zkTickerScroll 24s linear infinite;
+  flex: 0 0 auto;
+  animation: zkTickerScroll var(--ticker-duration, 24s) linear infinite;
   will-change: transform;
   transform: translate3d(0, 0, 0);
 }
@@ -109,28 +113,43 @@ img {
   align-items: center;
   flex: 0 0 auto;
   width: max-content;
-  min-width: 100vw;
+  min-width: 0;
+  white-space: nowrap;
 }
 .announcement-track:hover { animation-play-state: paused; }
 .announcement-item {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  padding: 8px 22px;
+  width: auto;
+  min-width: max-content;
+  max-width: none;
+  overflow: visible;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+  text-overflow: clip;
+  padding: 9px 26px;
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.5;
   font-weight: 700;
-  letter-spacing: 1.25px;
+  letter-spacing: 1.1px;
   text-transform: uppercase;
 }
 .announcement-separator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
+  padding: 0 3px;
   opacity: .8;
   font-size: 10px;
+  line-height: 1;
 }
 @keyframes zkTickerScroll {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-50%, 0, 0); }
+  to { transform: translate3d(calc(-1 * var(--ticker-distance, 50%)), 0, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .announcement-track { animation: none; transform: none; }

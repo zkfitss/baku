@@ -297,25 +297,31 @@
     const tickerBar = $("#announcementBar");
     const tickerTrack = $("#announcementTrack");
     const tickerMessagesRaw = String(setting("ticker_messages", "") || setting("announcement", "Cash on Delivery Available | Premium Quality | Nationwide Delivery"));
-    const tickerMessages = tickerMessagesRaw.split(/[|\\n]+/).map(item => item.trim()).filter(Boolean);
+    const tickerMessages = tickerMessagesRaw.split(/[|\r\n]+/).map(item => item.trim()).filter(Boolean);
     if (tickerBar && tickerTrack) {
       const enabledValue = String(setting("ticker_enabled", "1")).toLowerCase();
       tickerBar.hidden = !["1", "true", "on", "yes"].includes(enabledValue);
       const messages = tickerMessages.length ? tickerMessages : ["Cash on Delivery Available", "Premium Quality", "Nationwide Delivery"];
-      const makeItems = () => messages.map((message, index) =>
-        `<span class="announcement-item">${escapeHTML(message)}</span>${index < messages.length - 1 ? '<span class="announcement-separator">✦</span>' : '<span class="announcement-separator">✦</span>'}`
+      const makeItems = () => messages.map(message =>
+        `<span class="announcement-item">${escapeHTML(message)}</span><span class="announcement-separator" aria-hidden="true">✦</span>`
       ).join("");
-      // Two identical, independently sized groups make -50% equal exactly one full cycle.
-      // A viewport-width minimum prevents an empty gap when announcements are short.
-      const group = `<div class="announcement-group">${makeItems()}</div>`;
-      tickerTrack.innerHTML = group + group;
+      // Build one complete, non-shrinking message sequence, then duplicate it exactly.
+      // The measured first-group width is the animation distance, avoiding text clipping
+      // caused by percentage transforms on differently-sized flex children.
+      const groupMarkup = `<div class="announcement-group">${makeItems()}</div>`;
+      tickerTrack.innerHTML = groupMarkup + groupMarkup;
+      const firstGroup = tickerTrack.querySelector(".announcement-group");
+      if (firstGroup) {
+        const measuredWidth = Math.ceil(firstGroup.getBoundingClientRect().width);
+        tickerTrack.style.setProperty("--ticker-distance", `${measuredWidth}px`);
+      }
       const bg = /^#[0-9a-f]{6}$/i.test(setting("ticker_bg", "")) ? setting("ticker_bg") : "#292522";
       const color = /^#[0-9a-f]{6}$/i.test(setting("ticker_color", "")) ? setting("ticker_color") : "#ffffff";
       const speed = Math.min(90, Math.max(8, Number(setting("ticker_speed", 24)) || 24));
       const fontSize = Math.min(20, Math.max(9, Number(setting("ticker_font_size", 11)) || 11));
       tickerBar.style.backgroundColor = bg;
       tickerBar.style.color = color;
-      tickerTrack.style.animationDuration = speed + "s";
+      tickerTrack.style.setProperty("--ticker-duration", speed + "s");
       tickerTrack.querySelectorAll(".announcement-item").forEach(item => item.style.fontSize = fontSize + "px");
     }
 

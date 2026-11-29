@@ -197,6 +197,12 @@ textarea {
   position: fixed;
   inset: 0 auto 0 0;
   width: 245px;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 30px 18px;
   background: var(--ink);
   color: white;
@@ -204,9 +210,11 @@ textarea {
   flex-direction: column;
   gap: 9px;
   z-index: 20;
+  scrollbar-width: thin;
 }
 
 .admin-brand {
+  flex: 0 0 auto;
   font-family: 'Playfair Display', serif;
   font-size: 29px;
   letter-spacing: 3px;
@@ -223,7 +231,13 @@ textarea {
 
 .sidebar button,
 .sidebar a {
-  display: block;
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 44px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
   width: 100%;
   padding: 13px 15px;
   border: 0;
@@ -672,6 +686,9 @@ textarea {
     flex-direction: row;
     align-items: center;
     overflow-x: auto;
+    overflow-y: hidden;
+    height: auto;
+    min-height: 0;
     gap: 6px;
   }
 
@@ -683,6 +700,8 @@ textarea {
   .sidebar a {
     width: auto;
     min-width: max-content;
+    min-height: 40px;
+    white-space: nowrap;
     padding: 10px 12px;
     font-size: 11px;
   }
