@@ -80,23 +80,51 @@ img {
   border: 0;
 }
 
-/* ANNOUNCEMENT */
-
+/* CUSTOMIZABLE ANNOUNCEMENT TICKER */
 .announcement-bar {
   min-height: 34px;
-  padding: 6px 15px;
+  padding: 0;
+  overflow: hidden;
   background: #292522;
   color: #fff;
-  text-align: center;
+  display: flex;
+  align-items: center;
 }
-
-.announcement-bar p {
-  margin: 0;
+.announcement-ticker {
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.announcement-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-width: 200%;
+  animation: zkTickerScroll 24s linear infinite;
+  will-change: transform;
+}
+.announcement-track:hover { animation-play-state: paused; }
+.announcement-item {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 22px;
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: 1.25px;
+  text-transform: uppercase;
+}
+.announcement-separator {
+  opacity: .8;
   font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1.4px;
 }
-
+@keyframes zkTickerScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .announcement-track { animation: none; justify-content: center; min-width: 100%; }
+}
 /* HEADER */
 
 .site-header {

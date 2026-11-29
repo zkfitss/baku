@@ -293,10 +293,29 @@
       if (nameElement) nameElement.hidden = true;
     }
 
-    setText(
-      "#announcementText",
-      setting("announcement", "Welcome to ZK FITSS — Discover your style")
-    );
+    // Apply admin-controlled announcement ticker messages, colours and speed.
+    const tickerBar = $("#announcementBar");
+    const tickerTrack = $("#announcementTrack");
+    const tickerMessagesRaw = String(setting("ticker_messages", "") || setting("announcement", "Cash on Delivery Available | Premium Quality | Nationwide Delivery"));
+    const tickerMessages = tickerMessagesRaw.split(/[|\\n]+/).map(item => item.trim()).filter(Boolean);
+    if (tickerBar && tickerTrack) {
+      const enabledValue = String(setting("ticker_enabled", "1")).toLowerCase();
+      tickerBar.hidden = !["1", "true", "on", "yes"].includes(enabledValue);
+      const messages = tickerMessages.length ? tickerMessages : ["Cash on Delivery Available", "Premium Quality", "Nationwide Delivery"];
+      const makeItems = () => messages.map((message, index) =>
+        `<span class="announcement-item">${escapeHTML(message)}</span>${index < messages.length - 1 ? '<span class="announcement-separator">✦</span>' : '<span class="announcement-separator">✦</span>'}`
+      ).join("");
+      const group = makeItems();
+      tickerTrack.innerHTML = group + group;
+      const bg = /^#[0-9a-f]{6}$/i.test(setting("ticker_bg", "")) ? setting("ticker_bg") : "#292522";
+      const color = /^#[0-9a-f]{6}$/i.test(setting("ticker_color", "")) ? setting("ticker_color") : "#ffffff";
+      const speed = Math.min(90, Math.max(8, Number(setting("ticker_speed", 24)) || 24));
+      const fontSize = Math.min(20, Math.max(9, Number(setting("ticker_font_size", 11)) || 11));
+      tickerBar.style.backgroundColor = bg;
+      tickerBar.style.color = color;
+      tickerTrack.style.animationDuration = speed + "s";
+      tickerTrack.querySelectorAll(".announcement-item").forEach(item => item.style.fontSize = fontSize + "px");
+    }
 
     const heroKicker = $("#heroKicker");
     const heroTitle = $("#heroTitle");

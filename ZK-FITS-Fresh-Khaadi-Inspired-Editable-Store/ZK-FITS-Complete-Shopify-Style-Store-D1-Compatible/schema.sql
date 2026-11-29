@@ -55,7 +55,7 @@ CREATE INDEX IF NOT EXISTS idx_product_reviews_product ON product_reviews(produc
 CREATE INDEX IF NOT EXISTS idx_product_reviews_status ON product_reviews(status);
 INSERT OR IGNORE INTO settings(key,value) VALUES
 ('store_name','ZK FITSS'),
-('announcement','New season arrivals are here'),
+('announcement','New season arrivals are here'),\n('ticker_messages','CASH ON DELIVERY | PREMIUM QUALITY | NATIONWIDE DELIVERY'),\n('ticker_bg','#292522'),\n('ticker_color','#ffffff'),\n('ticker_speed','24'),\n('ticker_font_size','11'),\n('ticker_enabled','1'),
 ('hero_title','Dress beautifully. Feel confident.'),
 ('hero_subtitle','Everyday elegance for women and girls.'),
 ('hero_image',''),

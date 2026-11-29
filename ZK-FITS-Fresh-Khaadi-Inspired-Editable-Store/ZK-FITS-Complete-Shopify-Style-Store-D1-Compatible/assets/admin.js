@@ -1196,7 +1196,9 @@
     for (const element of form.elements) {
       if (!element.name || element.type === "file") continue;
 
-      data[element.name] = element.value;
+      data[element.name] = element.type === "checkbox"
+        ? (element.checked ? "1" : "0")
+        : element.value;
     }
 
     Object.assign(data, uploadedSettingsImages);

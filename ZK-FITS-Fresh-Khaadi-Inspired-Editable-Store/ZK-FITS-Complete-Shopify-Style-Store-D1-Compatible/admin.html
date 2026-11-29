@@ -10,8 +10,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <title>ZK FITSS | Store Admin</title>
   <link rel="stylesheet" href="/assets/admin.css">
+  <link rel="stylesheet" href="/assets/premium-motion.css">
 </head>
 <body>
+<div class="zk-page-loader" id="zkPageLoader" aria-label="Loading ZK FITSS" role="status"><div class="zk-loader-inner"><div class="zk-loader-mark"><img class="zk-loader-logo" src="/zk-fitss-logo.jpg" alt="ZK FITSS"></div><div class="zk-loader-caption">A little elegance is loading</div><div class="zk-loader-track" aria-hidden="true"><span></span></div></div></div>
 
 <!-- ADMIN LOGIN -->
 <section id="login" class="login-wrap">
@@ -308,8 +310,31 @@
           </label>
 
           <label>
-            Announcement Bar
+            Announcement Bar (fallback text)
             <input name="announcement" placeholder="Welcome to ZK FITSS">
+          </label>
+
+          <h3 class="full-width">Announcement Ticker</h3>
+          <p class="full-width">Write multiple messages separated by a new line or | symbol. Example: CASH ON DELIVERY | PREMIUM QUALITY | FREE SHIPPING ABOVE Rs. 5,000</p>
+          <label class="full-width">Ticker Messages
+            <textarea name="ticker_messages" rows="3" placeholder="CASH ON DELIVERY | PREMIUM QUALITY | NATIONWIDE DELIVERY"></textarea>
+          </label>
+          <label>Ticker Background Colour
+            <input name="ticker_bg" type="color" value="#292522">
+          </label>
+          <label>Ticker Text Colour
+            <input name="ticker_color" type="color" value="#ffffff">
+          </label>
+          <label>Ticker Speed (seconds per loop)
+            <input name="ticker_speed" type="number" min="8" max="90" step="1" value="24">
+            <small>Lower number = faster scrolling. Higher number = slower scrolling.</small>
+          </label>
+          <label>Ticker Font Size (px)
+            <input name="ticker_font_size" type="number" min="9" max="20" step="1" value="11">
+          </label>
+          <label class="full-width" style="display:flex;align-items:center;gap:10px;flex-direction:row">
+            <input name="ticker_enabled" type="checkbox" value="1" checked>
+            Show announcement ticker on website
           </label>
 
           <label>
@@ -606,5 +631,6 @@
 
 <script src="/assets/admin.js" defer></script>
 
+<script src="/assets/premium-motion.js" defer></script>
 </body>
 </html>
