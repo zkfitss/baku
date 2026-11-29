@@ -1812,3 +1812,9 @@ button:disabled {
   .menu-overlay { z-index: 35 !important; }
   .site-header { z-index: 40 !important; }
 }
+
+/* Ticker parity: identical height, typography and spacing on every viewport. */
+.announcement-bar { min-height: 38px; }
+.announcement-ticker, .announcement-track, .announcement-group { white-space: nowrap; }
+.announcement-track { gap: 0; }
+.announcement-item { font-size: 11px; line-height: 1.5; padding: 9px 26px; }

@@ -294,37 +294,64 @@
     }
 
     // Apply admin-controlled announcement ticker messages, colours and speed.
+    // The ticker uses one measured message group repeated enough times to cover
+    // the viewport. Its duration is calculated from the measured distance so
+    // the physical speed stays constant on mobile and desktop.
     const tickerBar = $("#announcementBar");
     const tickerTrack = $("#announcementTrack");
+    const tickerViewport = $("#announcementTicker");
     const tickerMessagesRaw = String(setting("ticker_messages", "") || setting("announcement", "Cash on Delivery Available | Premium Quality | Nationwide Delivery"));
     const tickerMessages = tickerMessagesRaw.split(/[|\r\n]+/).map(item => item.trim()).filter(Boolean);
-    if (tickerBar && tickerTrack) {
+    if (tickerBar && tickerTrack && tickerViewport) {
       const enabledValue = String(setting("ticker_enabled", "1")).toLowerCase();
       tickerBar.hidden = !["1", "true", "on", "yes"].includes(enabledValue);
       const messages = tickerMessages.length ? tickerMessages : ["Cash on Delivery Available", "Premium Quality", "Nationwide Delivery"];
       const makeItems = () => messages.map(message =>
         `<span class="announcement-item">${escapeHTML(message)}</span><span class="announcement-separator" aria-hidden="true">✦</span>`
       ).join("");
-      // Build one complete, non-shrinking message sequence, then duplicate it exactly.
-      // The measured first-group width is the animation distance, avoiding text clipping
-      // caused by percentage transforms on differently-sized flex children.
       const groupMarkup = `<div class="announcement-group">${makeItems()}</div>`;
-      tickerTrack.innerHTML = groupMarkup + groupMarkup;
-      const firstGroup = tickerTrack.querySelector(".announcement-group");
-      if (firstGroup) {
-        const measuredWidth = Math.ceil(firstGroup.getBoundingClientRect().width);
-        tickerTrack.style.setProperty("--ticker-distance", `${measuredWidth}px`);
-      }
+      tickerTrack.innerHTML = groupMarkup;
+
       const bg = /^#[0-9a-f]{6}$/i.test(setting("ticker_bg", "")) ? setting("ticker_bg") : "#292522";
       const color = /^#[0-9a-f]{6}$/i.test(setting("ticker_color", "")) ? setting("ticker_color") : "#ffffff";
-      const speed = Math.min(90, Math.max(8, Number(setting("ticker_speed", 24)) || 24));
+      const speedSetting = Math.min(90, Math.max(8, Number(setting("ticker_speed", 24)) || 24));
       const fontSize = Math.min(20, Math.max(9, Number(setting("ticker_font_size", 11)) || 11));
       tickerBar.style.backgroundColor = bg;
       tickerBar.style.color = color;
-      tickerTrack.style.setProperty("--ticker-duration", speed + "s");
       tickerTrack.querySelectorAll(".announcement-item").forEach(item => item.style.fontSize = fontSize + "px");
-    }
 
+      const layoutTicker = () => {
+        const firstGroup = tickerTrack.querySelector(".announcement-group");
+        if (!firstGroup || tickerBar.hidden) return;
+        // Remove old copies before measuring the exact width of one sequence.
+        while (tickerTrack.children.length > 1) tickerTrack.lastElementChild.remove();
+        const groupWidth = Math.ceil(firstGroup.getBoundingClientRect().width);
+        const viewportWidth = Math.ceil(tickerViewport.getBoundingClientRect().width);
+        if (!groupWidth || !viewportWidth) return;
+        // Keep at least one full extra sequence beyond the visible viewport.
+        const copies = Math.max(2, Math.ceil(viewportWidth / groupWidth) + 2);
+        for (let i = 1; i < copies; i++) {
+          const clone = firstGroup.cloneNode(true);
+          clone.setAttribute("aria-hidden", "true");
+          tickerTrack.appendChild(clone);
+        }
+        // Existing admin speed remains meaningful (24 = medium); duration scales
+        // with group width, preserving the same pixels-per-second on every screen.
+        const pixelsPerSecond = 1152 / speedSetting;
+        const duration = groupWidth / pixelsPerSecond;
+        tickerTrack.style.setProperty("--ticker-distance", `${groupWidth}px`);
+        tickerTrack.style.setProperty("--ticker-duration", `${duration.toFixed(3)}s`);
+      };
+
+      if (tickerTrack.__zkTickerObserver) tickerTrack.__zkTickerObserver.disconnect();
+      if (typeof ResizeObserver !== "undefined") {
+        tickerTrack.__zkTickerObserver = new ResizeObserver(() => layoutTicker());
+        tickerTrack.__zkTickerObserver.observe(tickerViewport);
+      }
+      // Measure after the page fonts have settled, and again after initial paint.
+      requestAnimationFrame(layoutTicker);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutTicker);
+    }
     const heroKicker = $("#heroKicker");
     const heroTitle = $("#heroTitle");
     const heroSubtitle = $("#heroSubtitle");
