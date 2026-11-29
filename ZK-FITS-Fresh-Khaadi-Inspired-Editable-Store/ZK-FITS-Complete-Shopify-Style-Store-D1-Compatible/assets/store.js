@@ -305,7 +305,9 @@
       const makeItems = () => messages.map((message, index) =>
         `<span class="announcement-item">${escapeHTML(message)}</span>${index < messages.length - 1 ? '<span class="announcement-separator">✦</span>' : '<span class="announcement-separator">✦</span>'}`
       ).join("");
-      const group = makeItems();
+      // Two identical, independently sized groups make -50% equal exactly one full cycle.
+      // A viewport-width minimum prevents an empty gap when announcements are short.
+      const group = `<div class="announcement-group">${makeItems()}</div>`;
       tickerTrack.innerHTML = group + group;
       const bg = /^#[0-9a-f]{6}$/i.test(setting("ticker_bg", "")) ? setting("ticker_bg") : "#292522";
       const color = /^#[0-9a-f]{6}$/i.test(setting("ticker_color", "")) ? setting("ticker_color") : "#ffffff";

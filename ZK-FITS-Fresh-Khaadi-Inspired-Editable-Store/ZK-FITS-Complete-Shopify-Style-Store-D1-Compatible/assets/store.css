@@ -80,7 +80,7 @@ img {
   border: 0;
 }
 
-/* CUSTOMIZABLE ANNOUNCEMENT TICKER */
+/* CUSTOMIZABLE ANNOUNCEMENT TICKER — seamless, gap-free infinite loop */
 .announcement-bar {
   min-height: 34px;
   padding: 0;
@@ -97,16 +97,25 @@ img {
 }
 .announcement-track {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   width: max-content;
-  min-width: 200%;
+  max-width: none;
   animation: zkTickerScroll 24s linear infinite;
   will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+.announcement-group {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: 100vw;
 }
 .announcement-track:hover { animation-play-state: paused; }
 .announcement-item {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   padding: 8px 22px;
   font-size: 11px;
   line-height: 1.4;
@@ -115,15 +124,16 @@ img {
   text-transform: uppercase;
 }
 .announcement-separator {
+  flex: 0 0 auto;
   opacity: .8;
   font-size: 10px;
 }
 @keyframes zkTickerScroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .announcement-track { animation: none; justify-content: center; min-width: 100%; }
+  .announcement-track { animation: none; transform: none; }
 }
 /* HEADER */
 
