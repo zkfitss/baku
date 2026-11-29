@@ -1,5 +1,5 @@
 /* =====================================================
-   ZK FITS — PRODUCT DETAIL PAGE
+   ZK FITSS — PRODUCT DETAIL PAGE
    Product details, variants, gallery, cart and reviews
    Editable Return & Exchange Policy
    Mobile navigation support
@@ -18,6 +18,7 @@
     settings: {},
     images: [],
     imageIndex: 0,
+    mainImageOverride: "",
     sizes: [],
     colors: [],
     variants: [],
@@ -67,17 +68,22 @@
     return sale > 0 && sale < regular ? sale : regular;
   }
 
-  function getProductImages(product) {
+  function getBaseProductImages(product) {
     const images = [];
-
     const extraImages = parseJSON(product.images, []);
     if (Array.isArray(extraImages)) images.push(...extraImages);
+    if (product.image) images.unshift(product.image);
+    return [...new Set(images.filter(url => typeof url === "string" && url.trim()))];
+  }
 
-    if (product.image) {
-      images.unshift(product.image);
-    }
-
-    return [...new Set(images.filter(Boolean))];
+  function getProductImages(product) {
+    const images = getBaseProductImages(product);
+    // Variant photos remain available to the product card/gallery utilities.
+    const variants = normalizeVariants(product.variants);
+    variants.forEach(variant => {
+      if (Array.isArray(variant.images)) images.push(...variant.images);
+    });
+    return [...new Set(images.filter(url => typeof url === "string" && url.trim()))];
   }
 
   function normalizeList(value, kind = "generic") {
@@ -181,21 +187,83 @@
   }
 
   function updateDocumentDetails(product) {
-    document.title =
-      `${product.title || product.name || "Product"} | ZK FITS`;
+    const productName = product.title || product.name || "Product";
+    const brandName = "ZK FITSS";
+    const title = `${productName} | ${brandName}`;
+    const rawDescription = product.description || `Shop ${productName} at ${brandName}. Discover elegant Pakistani Eastern wear for women and girls.`;
+    const description = String(rawDescription).replace(/\s+/g, " ").trim().slice(0, 155);
+    const canonicalUrl = `${window.location.origin}${window.location.pathname}?id=${encodeURIComponent(getProductId())}`;
+    const productImages = getProductImages(product);
+    const imageUrl = productImages[0] ? new URL(productImages[0], window.location.origin).href : `${window.location.origin}/og-image.jpg`;
 
-    const description =
-      product.description || "Discover your outfit at ZK FITS.";
+    document.title = title;
 
-    const meta = document.querySelector('meta[name="description"]');
+    const setMeta = (selector, value) => {
+      let element = document.querySelector(selector);
+      if (!element) {
+        element = document.createElement("meta");
+        const propertyMatch = selector.match(/property="([^"]+)"/);
+        const nameMatch = selector.match(/name="([^"]+)"/);
+        if (propertyMatch) element.setAttribute("property", propertyMatch[1]);
+        if (nameMatch) element.setAttribute("name", nameMatch[1]);
+        document.head.appendChild(element);
+      }
+      element.setAttribute("content", value);
+    };
 
-    if (meta) {
-      meta.setAttribute("content", description.slice(0, 155));
+    setMeta('meta[name="description"]', description);
+    setMeta('meta[property="og:title"]', title);
+    setMeta('meta[property="og:description"]', description);
+    setMeta('meta[property="og:url"]', canonicalUrl);
+    setMeta('meta[property="og:image"]', imageUrl);
+    setMeta('meta[property="og:image:alt"]', `${productName} at ZK FITSS`);
+    setMeta('meta[name="twitter:title"]', title);
+    setMeta('meta[name="twitter:description"]', description);
+    setMeta('meta[name="twitter:image"]', imageUrl);
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      document.head.appendChild(canonical);
     }
+    canonical.href = canonicalUrl;
+
+    const price = getProductPrice(product);
+    const stockKnown = product.stock !== undefined && product.stock !== null && product.stock !== "";
+    const structuredProduct = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      "name": productName,
+      "description": description,
+      "image": productImages.map(url => new URL(url, window.location.origin).href),
+      "brand": { "@type": "Brand", "name": brandName },
+      ...(product.sku ? { "sku": String(product.sku) } : {}),
+      ...(price > 0 ? {
+        "offers": {
+          "@type": "Offer",
+          "url": canonicalUrl,
+          "priceCurrency": "PKR",
+          "price": price,
+          ...(stockKnown ? {
+            "availability": Number(product.stock) > 0
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock"
+          } : {})
+        }
+      } : {})
+    };
+    let jsonLd = document.getElementById("productStructuredData");
+    if (!jsonLd) {
+      jsonLd = document.createElement("script");
+      jsonLd.id = "productStructuredData";
+      jsonLd.type = "application/ld+json";
+      document.head.appendChild(jsonLd);
+    }
+    jsonLd.textContent = JSON.stringify(structuredProduct);
 
     if ($("breadcrumbProduct")) {
-      $("breadcrumbProduct").textContent =
-        product.title || product.name || "Product";
+      $("breadcrumbProduct").textContent = productName;
     }
   }
 
@@ -280,8 +348,8 @@
       return;
     }
 
-    image.src = state.images[state.imageIndex];
-    image.alt = state.product?.name || "ZK FITS product";
+    image.src = state.mainImageOverride || state.images[state.imageIndex];
+    image.alt = state.product?.name || "ZK FITSS product";
 
     thumbnails.innerHTML = state.images.map((src, index) => `
       <button
@@ -299,6 +367,7 @@
     thumbnails.querySelectorAll("[data-image-index]").forEach(button => {
       button.addEventListener("click", () => {
         state.imageIndex = Number(button.dataset.imageIndex);
+        state.mainImageOverride = "";
         renderImages();
       });
     });
@@ -318,6 +387,7 @@
     state.imageIndex =
       (state.imageIndex + direction + state.images.length) %
       state.images.length;
+    state.mainImageOverride = "";
 
     renderImages();
   }
@@ -364,13 +434,14 @@
     const sizes = state.sizes.length
       ? state.sizes
       : [...new Set(available.map(v => v.size).filter(Boolean))];
-    const allColors = state.colors.length
-      ? state.colors
-      : [...new Set(available.map(v => v.color).filter(Boolean))];
 
-    const colorsForSize = state.selectedSize
-      ? [...new Set(state.variants.filter(v => v.size === state.selectedSize).map(v => v.color).filter(Boolean))]
-      : allColors;
+    // Keep the complete product colour list visible after size selection.
+    // Merge admin-defined colours with colours found in variant inventory.
+    const allColors = [...new Map(
+      [...state.colors, ...state.variants.map(v => v.color)]
+        .filter(Boolean)
+        .map(color => [String(color).trim().toLowerCase(), String(color).trim()])
+    ).values()];
 
     const parts = [];
     if (sizes.length) {
@@ -379,7 +450,9 @@
           <label class="variant-label">Select Size</label>
           <div class="variant-options size-options">
             ${sizes.map(size => {
-              const unavailable = state.variants.length && !available.some(v => v.size === size);
+              const unavailable = state.variants.length && !available.some(v =>
+                v.size === size && (!state.selectedColor || v.color === state.selectedColor)
+              );
               return `<button type="button" class="variant-option ${state.selectedSize === size ? "selected" : ""}" data-size="${escapeHTML(size)}" ${unavailable ? "disabled" : ""}>${escapeHTML(size)}</button>`;
             }).join("")}
           </div>
@@ -391,8 +464,11 @@
         <div class="variant-group">
           <label class="variant-label">Select Colour <span class="selected-colour-name">${escapeHTML(state.selectedColor || "")}</span></label>
           <div class="variant-options color-options">
-            ${colorsForSize.map(color => {
-              const unavailable = state.variants.length && !available.some(v => v.color === color && (!state.selectedSize || v.size === state.selectedSize));
+            ${allColors.map(color => {
+              // A colour stays visible regardless of the currently selected
+              // size; it is disabled only if that colour has no stock at all.
+              const unavailable = state.variants.length &&
+                !available.some(v => v.color.toLowerCase() === color.toLowerCase());
               const swatch = colorToCSS(color);
               return `<button type="button" class="variant-option color-option ${state.selectedColor === color ? "selected" : ""}" data-color="${escapeHTML(color)}" ${unavailable ? "disabled" : ""}><span class="colour-swatch" style="--swatch:${escapeHTML(swatch)}"></span><span>${escapeHTML(color)}</span></button>`;
             }).join("")}
@@ -403,41 +479,79 @@
     container.innerHTML = parts.join("");
     container.querySelectorAll("[data-size]").forEach(button => button.addEventListener("click", () => {
       state.selectedSize = button.dataset.size;
-      if (state.selectedColor && state.variants.length && !state.variants.some(v => v.size === state.selectedSize && v.color === state.selectedColor && v.stock > 0)) state.selectedColor = "";
       updateVariantUI();
     }));
     container.querySelectorAll("[data-color]").forEach(button => button.addEventListener("click", () => {
       state.selectedColor = button.dataset.color;
+      // If this colour is not stocked in the previously selected size, clear
+      // the size so the customer can choose a compatible size afterwards.
+      if (state.selectedSize && state.variants.length &&
+          !state.variants.some(v => v.size === state.selectedSize &&
+            v.color.toLowerCase() === state.selectedColor.toLowerCase() && Number(v.stock) > 0)) {
+        state.selectedSize = "";
+      }
       state.imageIndex = 0;
-      updateSelectedVariantImages();
       updateVariantUI();
     }));
+
     updateSelectedVariantImages();
     updateAvailability();
   }
 
   function colorToCSS(value) {
-    const key = String(value || "").toLowerCase().replace(/[^a-z]/g, "");
-    const known = { black:"#171717", white:"#ffffff", red:"#d62828", navy:"#172b57", navyblue:"#172b57", maroon:"#701b35", pink:"#efa4bd", green:"#28734b", olive:"#78823c", beige:"#d8c4a5", brown:"#795548", purple:"#754b91", grey:"#888888", gray:"#888888", yellow:"#f1c40f", orange:"#e67e22" };
-    return known[key] || "#b8aaa0";
+    const key = String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const known = {
+      black:"#171717", jetblack:"#111111", white:"#ffffff", ivory:"#fff7e6",
+      cream:"#f5ead8", offwhite:"#f8f4ec", red:"#d62828", cherryred:"#b5122b",
+      burgundy:"#800020", wine:"#722f37", maroon:"#701b35", navy:"#172b57",
+      navyblue:"#172b57", royalblue:"#3155a4", skyblue:"#87ceeb", iceblue:"#c7e2ed",
+      babyblue:"#b8d8e8", powderblue:"#b0d0e5", teal:"#168b8b", turquoise:"#40c4c4",
+      mint:"#b9dfcf", pistachio:"#c5d6a0", sage:"#9caf88", olive:"#78823c",
+      green:"#28734b", emerald:"#087f5b", bottlegreen:"#145a32", mehndi:"#777d32",
+      pink:"#efa4bd", babypink:"#f4c2cf", blush:"#e8b7b2", hotpink:"#e75480",
+      rose:"#d98c9b", peach:"#f6c5a5", coral:"#f08080", lavender:"#b9a3d6",
+      lilac:"#c8a2c8", purple:"#754b91", plum:"#673147", mauve:"#b7849b",
+      beige:"#d8c4a5", taupe:"#b8a99a", nude:"#d8b69c", camel:"#c19a6b",
+      brown:"#795548", chocolate:"#5d4037", coffee:"#6f4e37", grey:"#888888",
+      gray:"#888888", silver:"#c0c0c0", charcoal:"#454545", yellow:"#f1c40f",
+      mustard:"#d4a017", gold:"#c9a227", orange:"#e67e22", rust:"#b7410e"
+    };
+    if (known[key]) return known[key];
+    if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(value).trim())) return String(value).trim();
+    if (key.includes("blue")) return "#7faac8";
+    if (key.includes("green")) return "#6d966e";
+    if (key.includes("pink")) return "#e9b2c2";
+    if (key.includes("brown")) return "#8b6955";
+    if (key.includes("grey") || key.includes("gray")) return "#888888";
+    if (key.includes("purple") || key.includes("lilac")) return "#a88ab8";
+    if (key.includes("red") || key.includes("maroon")) return "#9b344b";
+    return "#b8aaa0";
   }
 
   function updateSelectedVariantImages() {
     if (!state.product) return;
-    const match = state.variants.find(v =>
-      v.size === state.selectedSize && v.color === state.selectedColor
-    );
-    const sameColour = state.variants.find(v =>
-      v.color.toLowerCase() === String(state.selectedColor || "").toLowerCase() &&
-      Array.isArray(v.images) && v.images.length
-    );
-    const chosen = match && match.images && match.images.length
-      ? match.images
-      : sameColour && sameColour.images.length
-        ? sameColour.images
-        : getProductImages(state.product);
-    state.images = chosen;
-    state.imageIndex = Math.min(state.imageIndex, Math.max(0, chosen.length - 1));
+
+    // Keep only the main product's original images in the thumbnail gallery.
+    // A selected colour changes the large image only; variant photos are not
+    // appended to the gallery, so duplicate/extra colour thumbnails never show.
+    state.images = getBaseProductImages(state.product);
+    const selectedColor = String(state.selectedColor || "").trim().toLowerCase();
+    let selectedColourImages = [];
+
+    if (selectedColor) {
+      const matchingVariants = state.variants.filter(v =>
+        String(v.color || "").trim().toLowerCase() === selectedColor &&
+        Array.isArray(v.images) && v.images.length
+      );
+      const exactVariant = matchingVariants.find(v =>
+        !state.selectedSize || v.size === state.selectedSize
+      );
+      const chosenVariant = exactVariant || matchingVariants[0];
+      if (chosenVariant) selectedColourImages = chosenVariant.images;
+    }
+
+    state.imageIndex = 0;
+    state.mainImageOverride = selectedColourImages[0] || "";
     renderImages();
   }
 
@@ -542,7 +656,7 @@
     if (content) {
       content.textContent = String(policy).trim()
         ? String(policy)
-        : "Please contact ZK FITS for return and exchange information.";
+        : "Please contact ZK FITSS for return and exchange information.";
 
       content.style.whiteSpace = "pre-line";
     }
@@ -601,14 +715,15 @@
 
   function applyProductPageSettings() {
     const settings = state.settings || {};
-    const name = settings.store_name || "ZK FITS";
+    const savedStoreName = settings.store_name || "ZK FITSS";
+    const name = /^ZK FITS$/i.test(savedStoreName.trim()) ? "ZK FITSS" : savedStoreName;
     const logo = settings.logo || "";
     document.querySelectorAll(".footer-brand").forEach(el => el.textContent = name);
     const storeName = $("storeName");
     const storeLogo = $("storeLogo");
     if (storeName) { storeName.textContent = name; storeName.hidden = !!logo; }
     if (storeLogo && logo) { storeLogo.src = logo; storeLogo.hidden = false; }
-    if ($("announcementText")) $("announcementText").textContent = settings.announcement || "Welcome to ZK FITS";
+    if ($("announcementText")) $("announcementText").textContent = settings.announcement || "Welcome to ZK FITSS";
     if ($("footerText")) $("footerText").textContent = settings.footer_text || "Discover elegant Pakistani fashion for women and girls.";
     if ($("footerPhone")) $("footerPhone").textContent = settings.phone || "Customer Support";
     if ($("footerEmail")) $("footerEmail").textContent = settings.email || "";
@@ -670,18 +785,24 @@
 
   function renderProduct(product) {
     state.product = product;
-    state.images = getProductImages(product);
+    state.images = getBaseProductImages(product);
     state.imageIndex = 0;
+    state.mainImageOverride = "";
     state.variants = normalizeVariants(product.variants);
     state.sizes = normalizeList(product.sizes, "sizes");
     state.colors = normalizeList(product.colors, "colors");
     if (!state.sizes.length) state.sizes = [...new Set(state.variants.map(v => v.size).filter(Boolean))];
-    if (!state.colors.length) state.colors = [...new Set(state.variants.map(v => v.color).filter(Boolean))];
+    state.colors = [...new Map(
+      [...state.colors, ...state.variants.map(v => v.color)]
+        .filter(Boolean)
+        .map(color => [String(color).trim().toLowerCase(), String(color).trim()])
+    ).values()];
     state.selectedSize = "";
     state.selectedColor = "";
     state.quantity = 1;
 
     updateDocumentDetails(product);
+    window.ZKAnalytics?.track("product_view", { product_id: product.id, product_name: product.title || product.name, value: getProductPrice(product) });
 
     if ($("productCategory")) {
       $("productCategory").textContent = product.category || "";
@@ -770,7 +891,7 @@
       renderProduct(product);
 
     } catch (error) {
-      console.error("ZK FITS product loading error:", error);
+      console.error("ZK FITSS product loading error:", error);
       showProductError();
     }
   }
@@ -873,6 +994,7 @@
     }
 
     saveCart(cart);
+    window.ZKAnalytics?.track("add_to_cart", { product_id: product.id, product_name: product.title || product.name, value: getProductPrice(product) * state.quantity });
 
     window.dispatchEvent(new Event("zkfits:cart-updated"));
 
@@ -1059,7 +1181,7 @@
       );
 
     } catch (error) {
-      console.error("ZK FITS reviews loading error:", error);
+      console.error("ZK FITSS reviews loading error:", error);
 
       if (list) {
         list.innerHTML = `
@@ -1148,7 +1270,7 @@
         showToast("Thank you for your review!");
 
       } catch (error) {
-        console.error("ZK FITS review submission error:", error);
+        console.error("ZK FITSS review submission error:", error);
 
         setMessage(
           message,
@@ -1207,49 +1329,79 @@
   }
 
   /* =========================================
-     GALLERY CONTROLS
+     GALLERY CONTROLS + RELIABLE SWIPE
      ========================================= */
 
   function setupGallery() {
-    $("galleryPrev")?.addEventListener("click", () => moveGallery(-1));
-    $("galleryNext")?.addEventListener("click", () => moveGallery(1));
+    const previous = $("galleryPrev");
+    const next = $("galleryNext");
+    previous?.addEventListener("click", () => moveGallery(-1));
+    next?.addEventListener("click", () => moveGallery(1));
 
     const gallery = $("mainProductImage")?.closest(".product-main-image");
-    const image = $("mainProductImage");
-    if (!gallery || gallery.dataset.swipeBound) return;
-
+    if (!gallery || gallery.dataset.swipeBound === "1") return;
     gallery.dataset.swipeBound = "1";
-    if (image) image.draggable = false;
 
-    // Pointer events handle touch swipes on mobile and mouse drags on desktop.
-    // CSS touch-action: pan-y keeps normal vertical page scrolling available.
+    // Pointer Events handle touch and mouse consistently. Horizontal gestures
+    // change images while vertical page scrolling remains native.
     let startX = 0;
     let startY = 0;
-    let activePointerId = null;
+    let activePointer = null;
+    let didSwipe = false;
 
     gallery.addEventListener("pointerdown", event => {
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (event.target.closest(".gallery-control")) return;
-      activePointerId = event.pointerId;
+      activePointer = event.pointerId;
       startX = event.clientX;
       startY = event.clientY;
+      didSwipe = false;
     }, { passive: true });
 
     gallery.addEventListener("pointerup", event => {
-      if (activePointerId === null || event.pointerId !== activePointerId) return;
-      activePointerId = null;
+      if (activePointer === null || event.pointerId !== activePointer) return;
       const dx = event.clientX - startX;
       const dy = event.clientY - startY;
-      if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      activePointer = null;
+      if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        didSwipe = true;
         moveGallery(dx < 0 ? 1 : -1);
       }
     }, { passive: true });
 
-    const cancelSwipe = () => { activePointerId = null; };
-    gallery.addEventListener("pointercancel", cancelSwipe, { passive: true });
-    gallery.addEventListener("pointerleave", event => {
-      if (event.pointerType === "mouse") cancelSwipe();
-    }, { passive: true });
+    const clearPointer = () => { activePointer = null; };
+    gallery.addEventListener("pointercancel", clearPointer, { passive: true });
+    gallery.addEventListener("lostpointercapture", clearPointer, { passive: true });
+
+    // Prevent a click from being interpreted as a zoom/tap after a swipe.
+    gallery.addEventListener("click", event => {
+      if (didSwipe) {
+        event.preventDefault();
+        event.stopPropagation();
+        didSwipe = false;
+      }
+    }, true);
+
+    // Legacy fallback for browsers without Pointer Events.
+    if (!window.PointerEvent) {
+      let touchX = 0, touchY = 0, touching = false;
+      gallery.addEventListener("touchstart", event => {
+        if (event.touches.length !== 1) return;
+        touchX = event.touches[0].clientX;
+        touchY = event.touches[0].clientY;
+        touching = true;
+      }, { passive: true });
+      gallery.addEventListener("touchend", event => {
+        if (!touching || !event.changedTouches.length) return;
+        touching = false;
+        const dx = event.changedTouches[0].clientX - touchX;
+        const dy = event.changedTouches[0].clientY - touchY;
+        if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          moveGallery(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+      gallery.addEventListener("touchcancel", () => { touching = false; }, { passive: true });
+    }
   }
 
   /* =========================================
@@ -1262,9 +1414,9 @@
       if (!product) return;
 
       const shareData = {
-        title: product.title || product.name || "ZK FITS",
+        title: product.title || product.name || "ZK FITSS",
         text: product.description ||
-          "Discover this product at ZK FITS.",
+          "Discover this product at ZK FITSS.",
         url: location.href
       };
 
@@ -1354,7 +1506,7 @@
       const fd = new FormData(form);
       const data = Object.fromEntries(fd.entries());
       const items = readCart().map(item => ({ id:item.id, quantity:Number(item.quantity || item.qty || 1), size:item.size || "", color:item.color || "" }));
-      const response = await fetch(`${API}/orders`, { method:"POST", headers:{"Content-Type":"application/json"}, credentials:"same-origin", body:JSON.stringify({...data, items}) });
+      const response = await fetch(`${API}/orders`, { method:"POST", headers:{"Content-Type":"application/json"}, credentials:"same-origin", body:JSON.stringify({...data, items, attribution: window.ZKAnalytics?.getAttribution?.() || {}}) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Unable to place order.");
       localStorage.removeItem(CART_KEY);
