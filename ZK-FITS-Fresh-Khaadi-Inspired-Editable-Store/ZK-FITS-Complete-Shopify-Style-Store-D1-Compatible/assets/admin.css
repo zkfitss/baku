@@ -885,3 +885,14 @@ textarea {
 .sortable-admin-image[draggable="true"] { touch-action:pan-y; }
 .image-drop-zone::after { content:"Drag & drop image(s) here, or click to browse"; display:block; margin-top:6px; color:var(--muted); font-size:11px; font-weight:500; }
 .image-drop-zone.is-drag-over::after { color:var(--accent, #9b7653); font-weight:700; }
+
+/* Customer order actions */
+.order-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.order-actions button { min-height:38px; }
+.order-actions [data-delete-order] { background:#fff5f4; color:#a83232; border:1px solid #e6b8b4; }
+.order-actions [data-delete-order]:hover { background:#fce7e5; }
+
+
+/* ADMIN PANEL VISIBILITY SAFETY: admin navigation controls visibility. */
+.admin-main .panel { opacity: 1; transform: none; }
+.admin-main .panel.zk-reveal { opacity: 1; transform: none; }

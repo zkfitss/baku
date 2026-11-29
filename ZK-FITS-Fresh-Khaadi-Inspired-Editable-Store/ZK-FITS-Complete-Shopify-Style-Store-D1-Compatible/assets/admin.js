@@ -221,7 +221,12 @@
 
       renderProducts();
       renderOrders();
-      populateSettings();
+      const settingsForm = $("#settingsForm");
+      // Refresh settings from the server only when the form has no unsaved edits.
+      if (settingsForm && (!settingsForm.dataset.loaded || settingsForm.dataset.dirty !== "true")) {
+        populateSettings();
+        settingsForm.dataset.loaded = "true";
+      }
       renderStats();
 
       if ($("#reviews")) {
@@ -904,10 +909,16 @@
               </select>
             </label>
 
-            <button type="button"
-              data-save-order="${escapeHTML(order.id)}">
-              UPDATE STATUS
-            </button>
+            <div class="order-actions">
+              <button type="button"
+                data-save-order="${escapeHTML(order.id)}">
+                UPDATE STATUS
+              </button>
+              <button type="button" class="danger"
+                data-delete-order="${escapeHTML(order.id)}">
+                DELETE ORDER
+              </button>
+            </div>
           </div>
         </article>
       `;
@@ -915,6 +926,25 @@
   }
 
   $("#orderList")?.addEventListener("click", async event => {
+    const deleteButton = event.target.closest("[data-delete-order]");
+    if (deleteButton) {
+      const id = deleteButton.dataset.deleteOrder;
+      const order = orders.find(item => String(item.id) === String(id));
+      const label = order ? `Order #${id} for ${order.customer_name || "this customer"}` : `Order #${id}`;
+      if (!window.confirm(`Permanently delete ${label}? This cannot be undone.`)) return;
+      setLoading(deleteButton, true, "DELETING...");
+      try {
+        await api("/orders/" + encodeURIComponent(id), { method: "DELETE" });
+        await loadAdmin();
+        notify("Order deleted successfully.");
+      } catch (error) {
+        notify(error.message, true);
+      } finally {
+        setLoading(deleteButton, false);
+      }
+      return;
+    }
+
     const button = event.target.closest("[data-save-order]");
     if (!button) return;
 
@@ -1158,6 +1188,14 @@
     finally { event.target.value = ""; }
   });
 
+  // Keep background order polling from overwriting edits in Store Customization.
+  $("#settingsForm")?.addEventListener("input", () => {
+    $("#settingsForm").dataset.dirty = "true";
+  });
+  $("#settingsForm")?.addEventListener("change", () => {
+    $("#settingsForm").dataset.dirty = "true";
+  });
+
   $("#settingsForm")?.addEventListener("click", event => {
     const clear = event.target.closest("[data-clear-setting]");
     if (clear) {
@@ -1213,6 +1251,8 @@
 
       settings = { ...settings, ...data };
       uploadedSettingsImages = {};
+      form.dataset.dirty = "false";
+      form.dataset.loaded = "true";
 
       notify("Store settings saved successfully.");
 

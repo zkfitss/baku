@@ -1087,3 +1087,8 @@ body.product-page {
     font-size: 13px;
   }
 }
+
+/* Branded product-detail loading state: centered ZK floral mark only */
+.product-page .product-loading{min-height:220px;display:flex;align-items:center;justify-content:center;padding:32px;background:transparent;border-radius:0;font-size:0;color:transparent}
+.product-page .product-loading:before{content:none!important;display:none!important}
+.product-page .product-loading-logo{width:76px;height:76px;max-width:22vw;object-fit:contain;display:block;animation:zkLogoPulse 1.7s ease-in-out infinite;will-change:transform}

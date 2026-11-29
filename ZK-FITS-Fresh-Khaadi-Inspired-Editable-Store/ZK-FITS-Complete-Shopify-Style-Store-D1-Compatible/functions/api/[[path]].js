@@ -1216,6 +1216,23 @@ export async function onRequest({ request, env }) {
       return json({ ok: true });
     }
 
+    // DELETE CUSTOMER ORDER (admin-authenticated route)
+    if (path[0] === "orders" && path[1] && method === "DELETE") {
+      const existing = await env.DB.prepare(
+        "SELECT id FROM orders WHERE id = ?"
+      ).bind(path[1]).first();
+
+      if (!existing) {
+        return json({ error: "Order not found." }, 404);
+      }
+
+      await env.DB.prepare(
+        "DELETE FROM orders WHERE id = ?"
+      ).bind(path[1]).run();
+
+      return json({ ok: true });
+    }
+
     // UPDATE ORDER STATUS
     if (path[0] === "orders" && path[1] && method === "PUT") {
       const data = await readBody(request);

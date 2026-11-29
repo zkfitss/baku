@@ -3,20 +3,13 @@
 html{scroll-behavior:smooth;scroll-padding-top:84px}
 body{animation:zkPageEnter .42s var(--zk-motion-ease) both}
 @keyframes zkPageEnter{from{opacity:.88}to{opacity:1}}
-/* Branded first-paint loader */
-.zk-page-loader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(250,248,245,.98);opacity:1;visibility:visible;transition:opacity .48s var(--zk-motion-ease),visibility .48s;}
+/* Minimal branded first-paint loader: original transparent ZK floral mark only */
+.zk-page-loader{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#faf8f5;opacity:1;visibility:visible;transition:opacity .48s var(--zk-motion-ease),visibility .48s}
 .zk-page-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-.zk-loader-inner{position:relative;display:flex;flex-direction:column;align-items:center;gap:13px;padding:30px 34px;text-align:center}
-.zk-loader-mark{position:relative;width:112px;height:112px;display:grid;place-items:center;border-radius:50%;animation:zkFloat 2.2s ease-in-out infinite}
-.zk-loader-mark:before{content:"";position:absolute;inset:0;border:1.5px solid rgba(154,117,91,.3);border-top-color:#9a755b;border-radius:50%;animation:zkOrbit 1.8s linear infinite}
-.zk-loader-mark:after{content:"✦";position:absolute;right:0;top:7px;color:#b28a6b;font-size:16px;animation:zkTwinkle 1.3s ease-in-out infinite}
-.zk-loader-logo{width:78px;height:78px;object-fit:contain;border-radius:50%;background:#fff;box-shadow:0 8px 28px rgba(71,48,33,.12);animation:zkLogoPulse 1.7s ease-in-out infinite}
-.zk-loader-caption{font:500 12px/1.5 'DM Sans',Arial,sans-serif;letter-spacing:2.2px;text-transform:uppercase;color:#725b4b}
-.zk-loader-track{width:142px;height:2px;background:#e9dfd6;overflow:hidden;border-radius:9px}
-.zk-loader-track span{display:block;width:40%;height:100%;background:linear-gradient(90deg,#b99a80,#75533e);border-radius:9px;animation:zkProgress 1.15s ease-in-out infinite}
-@keyframes zkOrbit{to{transform:rotate(360deg)}}@keyframes zkFloat{50%{transform:translateY(-4px)}}@keyframes zkLogoPulse{50%{transform:scale(1.045)}}@keyframes zkTwinkle{50%{opacity:.3;transform:scale(.7) rotate(35deg)}}@keyframes zkProgress{0%{transform:translateX(-120%)}100%{transform:translateX(360%)}}
+.zk-loader-logo{display:block;width:76px;height:76px;object-fit:contain;background:transparent;border:0;border-radius:0;box-shadow:none;animation:zkLogoPulse 1.7s ease-in-out infinite;will-change:transform}
+@keyframes zkLogoPulse{0%,100%{transform:scale(.96);opacity:.94}50%{transform:scale(1.045);opacity:1}}
 /* Small, tactile interaction feedback */
-button,.button,.btn,[role="button"],a.button,a.btn{transition:transform .22s var(--zk-motion-ease),box-shadow .22s var(--zk-motion-ease),background-color .22s ease,color .22s ease,border-color .22s ease; -webkit-tap-highlight-color:transparent}
+button,.button,.btn,[role="button"],a.button,a.btn{transition:transform .22s var(--zk-motion-ease),box-shadow .22s var(--zk-motion-ease),background-color .22s ease,color .22s ease,border-color .22s ease;-webkit-tap-highlight-color:transparent}
 button:not(:disabled):hover,.button:hover,.btn:hover,[role="button"]:not([aria-disabled="true"]):hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(61,42,29,.12)}
 button:not(:disabled):active,.button:active,.btn:active,[role="button"]:active{transform:translateY(0) scale(.975)}
 button:focus-visible,a:focus-visible,[role="button"]:focus-visible{outline:2px solid #a9876d;outline-offset:3px}
@@ -32,8 +25,8 @@ img.zk-image-pending{opacity:.72}img.zk-image-ready{opacity:1}
 .product-card:hover,.post:hover,.collection-card:hover,.category-card:hover{transform:translateY(-4px);box-shadow:0 14px 32px rgba(48,35,25,.09)}
 .product-card img,.post img,.collection-card img,.category-card img{transition:transform .55s var(--zk-motion-ease)}
 .product-card:hover img,.post:hover img,.collection-card:hover img,.category-card:hover img{transform:scale(1.025)}
-/* Reusable loading affordances for existing and future async UI */
-.loading-state:before,.is-loading:before{content:"";display:inline-block;width:15px;height:15px;margin-right:9px;vertical-align:-3px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:zkSpin .7s linear infinite}
+/* Branded micro-loader for inline product/article loading states */
+.loading-state:before,.is-loading:before,.product-loading:before{content:"";display:inline-block;width:25px;height:25px;margin-right:10px;vertical-align:middle;background:url('/zk-loader-mark.png') center/contain no-repeat;animation:zkLogoPulse 1.15s ease-in-out infinite}
 button[aria-busy="true"]{opacity:.78;cursor:wait}
 button[aria-busy="true"]:after{content:"";display:inline-block;width:12px;height:12px;margin-left:9px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:zkSpin .7s linear infinite}
 @keyframes zkSpin{to{transform:rotate(360deg)}}

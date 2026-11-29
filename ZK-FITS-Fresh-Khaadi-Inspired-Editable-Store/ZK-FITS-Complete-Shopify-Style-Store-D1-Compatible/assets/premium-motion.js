@@ -9,7 +9,10 @@
     window.setTimeout(hideLoader,3200);
   }
   if(reduce) return;
-  const revealSelector='.product-card,.post,.collection-card,.category-card,.collection-banner,.brand-message,.stat-card,.panel';
+  // Admin panels are intentionally excluded: the dashboard starts hidden until
+  // the admin session is checked, so observing hidden panels can leave them
+  // permanently transparent when the user opens a tab.
+  const revealSelector='.product-card,.post,.collection-card,.category-card,.collection-banner,.brand-message,.stat-card';
   const reveal=(root)=>{
     if(!root||!root.querySelectorAll)return;
     const nodes=[];
