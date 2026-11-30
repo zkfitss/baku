@@ -1,22 +1,24 @@
 {
   "name": "ZK FITSS | Elegance in Every Stitch",
-  "short_name": "ZK FITSS",
+  "short_name": "ZK FITS",
   "description": "Pakistani Eastern wear for women and girls.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#faf7ed",
-  "theme_color": "#f8f6f2",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/favicon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
