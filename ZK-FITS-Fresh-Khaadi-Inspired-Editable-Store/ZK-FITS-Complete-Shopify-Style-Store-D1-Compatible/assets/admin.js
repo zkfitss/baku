@@ -30,16 +30,10 @@
   const money = value =>
     "PKR " + Number(value || 0).toLocaleString("en-PK");
 
-  // Installable ZK FITS Owner App (PWA) with real background Web Push notifications.
+  // Installable ZK FITS Owner App (PWA). Notifications are shown for new orders
+  // while the dashboard is active; true closed-app push requires server push setup.
   let deferredInstallPrompt = null;
   let notificationPermissionRequested = false;
-
-  function urlBase64ToUint8Array(base64String) {
-    const padding = "=".repeat((4 - base64String.length % 4) % 4);
-    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-    const raw = atob(base64);
-    return Uint8Array.from(raw, character => character.charCodeAt(0));
-  }
 
   function setupOwnerPWA() {
     const installButton = $("#installOwnerApp");
@@ -76,47 +70,37 @@
 
     if (alertButton) {
       const updateAlertLabel = () => {
-        if (!("Notification" in window) || !("PushManager" in window)) { alertButton.textContent = "PUSH NOT SUPPORTED"; alertButton.disabled = true; return; }
+        if (!("Notification" in window)) { alertButton.textContent = "ALERTS NOT SUPPORTED"; alertButton.disabled = true; return; }
         alertButton.textContent = Notification.permission === "granted" ? "ORDER ALERTS ON ✓" : Notification.permission === "denied" ? "ALERTS BLOCKED" : "ENABLE ORDER ALERTS";
         alertButton.disabled = Notification.permission === "denied";
       };
       updateAlertLabel();
       alertButton.addEventListener("click", async () => {
-        try {
-          if (!("Notification" in window) || !("PushManager" in window) || !("serviceWorker" in navigator)) throw new Error("Is browser mein background push supported nahi hai. Android Chrome use karein.");
-          const permission = await Notification.requestPermission();
-          notificationPermissionRequested = true;
-          if (permission !== "granted") throw new Error("Notifications allow nahi huin. Phone Settings > Apps > Chrome > Notifications enable karein.");
-          const registration = await navigator.serviceWorker.ready;
-          const keyResult = await api("/push/public-key");
-          const applicationServerKey = urlBase64ToUint8Array(keyResult.publicKey);
-          let subscription = await registration.pushManager.getSubscription();
-          if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-          await api("/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: subscription.toJSON() }) });
-          const test = await api("/push/test", { method: "POST", body: JSON.stringify({}) });
-          updateAlertLabel();
-          notify(test.sent ? "Background push enabled! Test notification sent. App band karke bhi order alert aa sakta hai." : "Push subscription saved.");
-        } catch (error) {
-          updateAlertLabel();
-          notify(error.message || "Push setup failed.", true);
-        }
+        if (!("Notification" in window)) return;
+        const permission = await Notification.requestPermission();
+        notificationPermissionRequested = true;
+        updateAlertLabel();
+        if (permission === "granted") notify("Order alerts enabled. Keep the Owner App running to receive live order alerts.");
+        else notify("Notifications were not allowed. Enable them in your browser or phone settings.", true);
       });
     }
   }
 
-  async function notifyNewOrderOnDevice(order) {
+  function notifyNewOrderOnDevice(order) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    try {
-      const registration = await navigator.serviceWorker.ready;
-      // The server sends the real Web Push for subscribed devices; avoid a duplicate
-      // local notification when the same order is also received through push.
-      if ("PushManager" in window && await registration.pushManager.getSubscription()) return;
-      await registration.showNotification("New ZK FITS order!", {
-        body: `Order #${order.id} · ${order.customer_name || "Customer"} · ${money(order.total)}`,
-        icon: "/icon-192.png", badge: "/favicon-48.png",
-        tag: `zk-order-${order.id}`, data: { url: "/admin.html#orders" }
-      });
-    } catch (error) { console.warn("Local order notification failed", error); }
+    const title = "New ZK FITS order!";
+    const options = {
+      body: `Order #${order.id} · ${order.customer_name || "Customer"} · ${money(order.total)}`,
+      icon: "/icon-192.png",
+      badge: "/favicon-48.png",
+      tag: `zk-order-${order.id}`,
+      data: { url: "/admin.html#orders" }
+    };
+    if (navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.ready.then(registration => registration.showNotification(title, options)).catch(() => new Notification(title, options));
+    } else {
+      new Notification(title, options);
+    }
   }
 
   async function api(path, options = {}) {

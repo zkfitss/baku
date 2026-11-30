@@ -69,7 +69,3 @@ INSERT OR IGNORE INTO settings(key,value) VALUES
 ('shipping_fee','250'),
 ('free_shipping_threshold','5000'),
 ('currency','PKR');
-
-
--- Owner App Web Push subscriptions (additive)
-CREATE TABLE IF NOT EXISTS push_subscriptions (id TEXT PRIMARY KEY, endpoint TEXT NOT NULL UNIQUE, subscription_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));

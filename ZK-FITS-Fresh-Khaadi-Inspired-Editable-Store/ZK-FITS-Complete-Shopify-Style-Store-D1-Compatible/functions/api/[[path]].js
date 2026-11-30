@@ -1,5 +1,3 @@
-import { buildPushPayload } from "@block65/webcrypto-web-push";
-
 const COOKIE_NAME = "zkfits_admin";
 
 const DEFAULT_IMAGE_BASE =
@@ -728,18 +726,6 @@ async function createOrder(request, env) {
     total
   });
 
-  // Fire-and-forget best-effort push: order creation must succeed even if push is unavailable.
-  try {
-    await sendOwnerPush(env, {
-      title: "New ZK FITS order!",
-      body: `Order #${savedOrderId} · ${customerName} · PKR ${Number(total).toLocaleString("en-PK")}`,
-      url: "/admin.html#orders",
-      tag: `zkfits-order-${savedOrderId}`
-    });
-  } catch (pushError) {
-    console.error("New order push failed", pushError);
-  }
-
   return json({
     ok: true,
     id: savedOrderId,
@@ -842,38 +828,6 @@ async function saveProduct(request, env, productId = null) {
   return json({ ok: true, id: newProductId });
 }
 
-async function sendOwnerPush(env, message) {
-  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) {
-    return { sent: 0, skipped: true, reason: "VAPID keys are not configured." };
-  }
-  const rows = await env.DB.prepare("SELECT id, subscription_json FROM push_subscriptions").all();
-  let sent = 0;
-  for (const row of rows.results || []) {
-    try {
-      const subscription = JSON.parse(row.subscription_json);
-      const payload = await buildPushPayload({
-        data: JSON.stringify(message),
-        options: { ttl: 120, urgency: "high" }
-      }, subscription, {
-        subject: env.VAPID_SUBJECT,
-        publicKey: env.VAPID_PUBLIC_KEY,
-        privateKey: env.VAPID_PRIVATE_KEY
-      });
-      const response = await fetch(subscription.endpoint, payload);
-      if (response.status === 404 || response.status === 410) {
-        await env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(row.id).run();
-      } else if (response.ok) {
-        sent++;
-      } else {
-        console.error("Web Push provider returned", response.status, await response.text());
-      }
-    } catch (error) {
-      console.error("Owner push failed", error);
-    }
-  }
-  return { sent, skipped: false };
-}
-
 // MAIN API ROUTER
 export async function onRequest({ request, env }) {
   if (!env.DB) {
@@ -891,12 +845,6 @@ export async function onRequest({ request, env }) {
   const token = await getToken(env);
 
   try {
-    // Public VAPID key is safe to expose; the private key remains a Cloudflare secret.
-    if (path[0] === "push" && path[1] === "public-key" && method === "GET") {
-      if (!env.VAPID_PUBLIC_KEY) return json({ error: "Push notifications are not configured yet." }, 503);
-      return json({ publicKey: env.VAPID_PUBLIC_KEY });
-    }
-
     // ADMIN LOGIN
     if (path[0] === "login" && method === "POST") {
       const data = await readBody(request);
@@ -1059,37 +1007,6 @@ export async function onRequest({ request, env }) {
     // OTHER ROUTES REQUIRE ADMIN LOGIN
     if (!isAdmin(request, token)) {
       return json({ error: "Unauthorized." }, 401);
-    }
-
-    // OWNER APP WEB PUSH SUBSCRIPTION MANAGEMENT (admin-authenticated)
-    if (path[0] === "push" && path[1] === "subscribe" && method === "POST") {
-      const data = await readBody(request);
-      const subscription = data.subscription;
-      if (!subscription || typeof subscription.endpoint !== "string" || !subscription.endpoint.startsWith("https://") || !subscription.keys?.p256dh || !subscription.keys?.auth) {
-        return json({ error: "Invalid push subscription." }, 400);
-      }
-      const id = await digest(subscription.endpoint);
-      await env.DB.prepare(`INSERT INTO push_subscriptions (id, endpoint, subscription_json, created_at, updated_at)
-        VALUES (?, ?, ?, datetime('now'), datetime('now'))
-        ON CONFLICT(endpoint) DO UPDATE SET subscription_json=excluded.subscription_json, updated_at=datetime('now')`)
-        .bind(id, subscription.endpoint, JSON.stringify(subscription)).run();
-      return json({ ok: true });
-    }
-    if (path[0] === "push" && path[1] === "unsubscribe" && method === "POST") {
-      const data = await readBody(request);
-      if (data.endpoint) await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(String(data.endpoint)).run();
-      return json({ ok: true });
-    }
-    if (path[0] === "push" && path[1] === "test" && method === "POST") {
-      const result = await sendOwnerPush(env, {
-        title: "ZK FITS Owner App",
-        body: "Push notifications are working. You will receive new order alerts even when the app is closed.",
-        url: "/admin.html#orders",
-        tag: "zkfits-push-test"
-      });
-      if (result.skipped) return json({ error: result.reason }, 503);
-      if (!result.sent) return json({ error: "No active push subscription received the test. Re-enable alerts in the installed Owner App." }, 502);
-      return json({ ok: true, sent: result.sent });
     }
 
     // ADMIN BLOG MANAGEMENT
