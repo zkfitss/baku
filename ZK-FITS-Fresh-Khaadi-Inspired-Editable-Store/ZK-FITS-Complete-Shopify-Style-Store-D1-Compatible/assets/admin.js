@@ -35,6 +35,34 @@
   let deferredInstallPrompt = null;
   let notificationPermissionRequested = false;
 
+  function decodeVapidKey(value) {
+    const padding = "=".repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    return Uint8Array.from(raw, char => char.charCodeAt(0));
+  }
+
+  async function registerOwnerPushSubscription() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      throw new Error("Is browser mein background push notifications supported nahi hain.");
+    }
+    const keyResult = await api("/push/public-key");
+    if (!keyResult.publicKey) throw new Error("Cloudflare VAPID public key missing hai.");
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: decodeVapidKey(keyResult.publicKey)
+      });
+    }
+    await api("/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify({ subscription: subscription.toJSON() })
+    });
+    return true;
+  }
+
   function setupOwnerPWA() {
     const installButton = $("#installOwnerApp");
     const alertButton = $("#enableOrderAlerts");
@@ -70,18 +98,36 @@
 
     if (alertButton) {
       const updateAlertLabel = () => {
-        if (!("Notification" in window)) { alertButton.textContent = "ALERTS NOT SUPPORTED"; alertButton.disabled = true; return; }
-        alertButton.textContent = Notification.permission === "granted" ? "ORDER ALERTS ON ✓" : Notification.permission === "denied" ? "ALERTS BLOCKED" : "ENABLE ORDER ALERTS";
+        if (!("Notification" in window)) {
+          alertButton.textContent = "ALERTS NOT SUPPORTED";
+          alertButton.disabled = true;
+          return;
+        }
+        alertButton.textContent = Notification.permission === "granted"
+          ? "ORDER ALERTS ON ✓"
+          : Notification.permission === "denied"
+            ? "ALERTS BLOCKED"
+            : "ENABLE ORDER ALERTS";
         alertButton.disabled = Notification.permission === "denied";
       };
       updateAlertLabel();
       alertButton.addEventListener("click", async () => {
         if (!("Notification" in window)) return;
-        const permission = await Notification.requestPermission();
-        notificationPermissionRequested = true;
-        updateAlertLabel();
-        if (permission === "granted") notify("Order alerts enabled. Keep the Owner App running to receive live order alerts.");
-        else notify("Notifications were not allowed. Enable them in your browser or phone settings.", true);
+        try {
+          const permission = await Notification.requestPermission();
+          notificationPermissionRequested = true;
+          if (permission !== "granted") {
+            updateAlertLabel();
+            notify("Notifications were not allowed. Enable them in your phone or browser settings.", true);
+            return;
+          }
+          await registerOwnerPushSubscription();
+          updateAlertLabel();
+          notify("Background order alerts are enabled on this device.");
+        } catch (error) {
+          updateAlertLabel();
+          notify("Push setup failed: " + error.message, true);
+        }
       });
     }
   }

@@ -21,6 +21,26 @@ self.addEventListener("fetch", event => {
   }
 });
 
+
+self.addEventListener("push", event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data ? event.data.text() : "You have a new ZK FITS update." };
+  }
+  const title = payload.title || "ZK FITS Owner App";
+  const options = {
+    body: payload.body || "A new customer order has arrived.",
+    icon: payload.icon || "/icon-192.png",
+    badge: payload.badge || "/favicon-48.png",
+    tag: payload.tag || "zk-fits-owner-update",
+    data: { url: payload.url || "/admin.html#orders" },
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const target = new URL(event.notification.data?.url || "/admin.html#orders", self.location.origin).href;

@@ -687,6 +687,15 @@ async function createOrder(request, env) {
 
   await env.DB.batch(statements);
   const savedOrderId = orderId;
+  try {
+    await sendOwnerPush(env, {
+      id: savedOrderId,
+      customer_name: customerName,
+      total
+    });
+  } catch (pushError) {
+    console.error("Owner push notification failed", pushError);
+  }
   const attribution = data.attribution && typeof data.attribution === "object" ? data.attribution : {};
   const purchaseMeta = {
     session_id: String(attribution.session_id || "").slice(0, 80),
@@ -828,6 +837,51 @@ async function saveProduct(request, env, productId = null) {
   return json({ ok: true, id: newProductId });
 }
 
+import { buildPushPayload } from '@block65/webcrypto-web-push';
+
+
+// OWNER APP WEB PUSH: subscriptions are stored per installed browser/device.
+async function sendOwnerPush(env, order) {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) return;
+  let rows;
+  try {
+    rows = await env.DB.prepare("SELECT endpoint, subscription_json FROM push_subscriptions").all();
+  } catch (error) {
+    console.error("Push subscriptions table is not ready. Apply migration 0010.", error);
+    return;
+  }
+  const subscriptions = rows.results || [];
+  const message = {
+    data: {
+      title: "New ZK FITS order!",
+      body: `Order #${order.id} · ${order.customer_name || "Customer"} · PKR ${Number(order.total || 0).toLocaleString("en-PK")}`,
+      url: "/admin.html#orders",
+      tag: `zk-order-${order.id}`,
+      icon: "/icon-192.png",
+      badge: "/favicon-48.png"
+    },
+    options: { ttl: 86400, urgency: "high" }
+  };
+  await Promise.allSettled(subscriptions.map(async row => {
+    try {
+      const subscription = JSON.parse(row.subscription_json);
+      const payload = await buildPushPayload(message, subscription, {
+        subject: env.VAPID_SUBJECT,
+        publicKey: env.VAPID_PUBLIC_KEY,
+        privateKey: env.VAPID_PRIVATE_KEY
+      });
+      const response = await fetch(subscription.endpoint, payload);
+      if (response.status === 404 || response.status === 410) {
+        await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(row.endpoint).run();
+      } else if (!response.ok) {
+        console.warn("Web push service returned", response.status);
+      }
+    } catch (error) {
+      console.error("Could not send owner push notification", error);
+    }
+  }));
+}
+
 // MAIN API ROUTER
 export async function onRequest({ request, env }) {
   if (!env.DB) {
@@ -885,6 +939,12 @@ export async function onRequest({ request, env }) {
       try { await saveAnalyticsEvent(env, request, data); }
       catch (error) { console.error("Analytics event failed", error); return json({ ok: false }, 202); }
       return json({ ok: true }, 202);
+    }
+
+    // Public VAPID key for the installed Owner App subscription flow.
+    if (path[0] === "push" && path[1] === "public-key" && method === "GET") {
+      if (!env.VAPID_PUBLIC_KEY) return json({ error: "Push notifications are not configured yet." }, 503);
+      return json({ publicKey: env.VAPID_PUBLIC_KEY });
     }
 
     // CUSTOMER STOREFRONT DATA
@@ -1007,6 +1067,32 @@ export async function onRequest({ request, env }) {
     // OTHER ROUTES REQUIRE ADMIN LOGIN
     if (!isAdmin(request, token)) {
       return json({ error: "Unauthorized." }, 401);
+    }
+
+    // Save or remove this authenticated owner's browser push subscription.
+    if (path[0] === "push" && path[1] === "subscribe" && method === "POST") {
+      const data = await readBody(request);
+      const subscription = data.subscription;
+      if (!subscription || typeof subscription.endpoint !== "string" ||
+          !subscription.endpoint.startsWith("https://") ||
+          !subscription.keys?.p256dh || !subscription.keys?.auth) {
+        return json({ error: "Invalid browser push subscription." }, 400);
+      }
+      await env.DB.prepare(`
+        INSERT INTO push_subscriptions (endpoint, subscription_json, created_at, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(endpoint) DO UPDATE SET
+          subscription_json=excluded.subscription_json,
+          updated_at=excluded.updated_at
+      `).bind(subscription.endpoint, JSON.stringify(subscription), new Date().toISOString(), new Date().toISOString()).run();
+      return json({ ok: true });
+    }
+
+    if (path[0] === "push" && path[1] === "unsubscribe" && method === "POST") {
+      const data = await readBody(request);
+      const endpoint = String(data.endpoint || "");
+      if (endpoint) await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(endpoint).run();
+      return json({ ok: true });
     }
 
     // ADMIN BLOG MANAGEMENT

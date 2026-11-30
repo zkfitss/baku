@@ -139,3 +139,36 @@ npx wrangler d1 migrations apply zkfitss --remote
 ```
 
 The migration file is `migrations/0007_blog.sql`. Deploy the complete updated project after the migration succeeds.
+
+
+## 8) Owner App background order push notifications
+
+This package includes Web Push for the installed Owner App. It uses the browser's
+Push API, the service worker `sw.js`, Cloudflare Pages Functions, and the existing
+D1 database. The new migration `0010_push_subscriptions.sql` only creates the
+`push_subscriptions` table; it does not modify or delete products, orders, or settings.
+
+### Deploy requirements
+1. Keep the project root set to the folder containing `package.json`, `wrangler.toml`,
+   `functions/`, and `assets/`.
+2. In Cloudflare Pages → Settings → Builds & deployments, set Build command to
+   `npm install` and Build output directory to `.`. Do not change the existing D1
+   (`DB`) or R2 (`IMAGES`) bindings.
+3. Apply only the new additive SQL file to the existing `zkfitss` D1 database:
+   `npx wrangler d1 execute zkfitss --remote --file=migrations/0010_push_subscriptions.sql`
+   Do not run the full migrations folder for this step. This command executes only
+   the new subscriptions-table migration.
+4. Generate a VAPID key pair once, for example with
+   `npx web-push generate-vapid-keys`.
+5. In Cloudflare Pages → Settings → Variables and Secrets, add:
+   - `VAPID_PUBLIC_KEY` (Text variable): generated public key
+   - `VAPID_PRIVATE_KEY` (Secret): generated private key
+   - `VAPID_SUBJECT` (Text variable): `mailto:zkfitss@gmail.com`
+   Keep the private key secret and never put it in browser code or GitHub.
+6. Redeploy. Sign in to `/admin.html` on each device, then press **ENABLE ORDER
+   ALERTS** and allow notifications. Each browser/device must subscribe separately.
+
+Push is sent after a new order is saved. A browser/device must have an active
+subscription, notification permission, internet access, and supported Push API.
+Delivery can be delayed by browser/Android battery or network restrictions.
+The existing 20-second dashboard polling remains as an in-app fallback.
