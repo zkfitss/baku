@@ -939,3 +939,9 @@ textarea {
   font-weight:800;
   box-shadow:0 0 0 2px rgba(255,255,255,.12);
 }
+
+
+/* ZK FITS Owner PWA controls */
+.admin-app-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.admin-app-actions button{min-height:40px}
+@media(max-width:640px){.admin-top{align-items:flex-start;gap:12px;flex-direction:column}.admin-app-actions{width:100%;justify-content:flex-start}.admin-app-actions .status{display:none}}

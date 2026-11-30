@@ -30,6 +30,79 @@
   const money = value =>
     "PKR " + Number(value || 0).toLocaleString("en-PK");
 
+  // Installable ZK FITS Owner App (PWA). Notifications are shown for new orders
+  // while the dashboard is active; true closed-app push requires server push setup.
+  let deferredInstallPrompt = null;
+  let notificationPermissionRequested = false;
+
+  function setupOwnerPWA() {
+    const installButton = $("#installOwnerApp");
+    const alertButton = $("#enableOrderAlerts");
+
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(error =>
+        console.warn("ZK FITS app service worker registration failed:", error)
+      );
+    }
+
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      if (installButton) installButton.hidden = false;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      if (installButton) installButton.hidden = true;
+      notify("ZK FITS Owner App installed successfully.");
+    });
+
+    installButton?.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) {
+        notify("Chrome menu (⋮) > Install app ya Add to Home screen select karein.");
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installButton.hidden = true;
+    });
+
+    if (alertButton) {
+      const updateAlertLabel = () => {
+        if (!("Notification" in window)) { alertButton.textContent = "ALERTS NOT SUPPORTED"; alertButton.disabled = true; return; }
+        alertButton.textContent = Notification.permission === "granted" ? "ORDER ALERTS ON ✓" : Notification.permission === "denied" ? "ALERTS BLOCKED" : "ENABLE ORDER ALERTS";
+        alertButton.disabled = Notification.permission === "denied";
+      };
+      updateAlertLabel();
+      alertButton.addEventListener("click", async () => {
+        if (!("Notification" in window)) return;
+        const permission = await Notification.requestPermission();
+        notificationPermissionRequested = true;
+        updateAlertLabel();
+        if (permission === "granted") notify("Order alerts enabled. Keep the Owner App running to receive live order alerts.");
+        else notify("Notifications were not allowed. Enable them in your browser or phone settings.", true);
+      });
+    }
+  }
+
+  function notifyNewOrderOnDevice(order) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const title = "New ZK FITS order!";
+    const options = {
+      body: `Order #${order.id} · ${order.customer_name || "Customer"} · ${money(order.total)}`,
+      icon: "/icon-192.png",
+      badge: "/favicon-48.png",
+      tag: `zk-order-${order.id}`,
+      data: { url: "/admin.html#orders" }
+    };
+    if (navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.ready.then(registration => registration.showNotification(title, options)).catch(() => new Notification(title, options));
+    } else {
+      new Notification(title, options);
+    }
+  }
+
   async function api(path, options = {}) {
     const response = await fetch(API + path, {
       credentials: "same-origin",
@@ -216,6 +289,7 @@
         if (newOrders.length) {
           notify(`${newOrders.length} new customer order${newOrders.length > 1 ? "s" : ""} received.`);
           showNewOrderPopup(newOrders[0]);
+          newOrders.forEach(notifyNewOrderOnDevice);
         }
       }
       knownOrderIds = freshOrders.map(order => String(order.id));
@@ -1747,6 +1821,7 @@
   // START
   // ------------------------------------
 
+  setupOwnerPWA();
   setupNavigation();
   installReviewsTab();
   checkSession();

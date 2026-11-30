@@ -24,3 +24,12 @@ This package keeps the existing storefront, products, settings, blog, analytics,
 - Email sending requires a working Resend API key and a verified sender domain/address. Code changes alone cannot guarantee delivery if provider credentials or sender verification are missing.
 - New orders start unread. Orders that existed before migration are marked as already read so the dashboard does not show an old-order notification flood.
 - Google Search may continue showing its cached favicon for some time after deployment and recrawling.
+
+
+## ZK FITS Owner App (Android PWA)
+
+This release adds an installable private admin dashboard app experience. Deploy the full project to the existing Cloudflare Pages project, then open `https://www.zkfitss.com/admin.html` in Chrome on Android and sign in. Use the **INSTALL APP** prompt (or Chrome menu > Install app / Add to Home screen). Tap **ENABLE ORDER ALERTS** and allow notifications.
+
+The app reuses the existing admin login, D1 database, order status controls and customer email workflow. It does not create a second order database. The service worker deliberately does not cache `/api/*` responses or customer order data.
+
+**Notification limitation:** this build detects new orders by polling the authenticated dashboard every 20 seconds and can show Android/browser notifications while the dashboard app is running. It does not yet deliver push notifications after the app/browser is fully closed. Closed-app push requires a Web Push provider/VAPID keys and a server-side push sender to be configured; do not treat the in-app alert as background push.
