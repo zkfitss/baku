@@ -34,3 +34,22 @@ self.addEventListener("notificationclick", event => {
     return self.clients.openWindow(target);
   }));
 });
+
+
+// Receive server-sent Web Push when the Owner App is closed.
+self.addEventListener("push", event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; }
+  catch { payload = { body: event.data ? event.data.text() : "You have a new order." }; }
+
+  const title = payload.title || "New ZK FITS order!";
+  const options = {
+    body: payload.body || "A new order has been placed.",
+    icon: "/icon-192.png",
+    badge: "/favicon-48.png",
+    tag: payload.tag || "zkfits-owner-alert",
+    data: { url: payload.url || "/admin.html#orders" },
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
