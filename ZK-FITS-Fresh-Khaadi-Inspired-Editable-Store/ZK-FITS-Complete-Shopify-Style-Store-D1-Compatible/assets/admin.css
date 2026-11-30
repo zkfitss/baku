@@ -915,3 +915,27 @@ textarea {
 /* ADMIN PANEL VISIBILITY SAFETY: admin navigation controls visibility. */
 .admin-main .panel { opacity: 1; transform: none; }
 .admin-main .panel.zk-reveal { opacity: 1; transform: none; }
+
+
+/* Unread customer-order notification badge */
+.sidebar .orders-nav-button {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.order-unread-badge {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:21px;
+  height:21px;
+  padding:0 6px;
+  border-radius:999px;
+  background:#e34b4b;
+  color:#fff;
+  font-size:11px;
+  line-height:1;
+  font-weight:800;
+  box-shadow:0 0 0 2px rgba(255,255,255,.12);
+}

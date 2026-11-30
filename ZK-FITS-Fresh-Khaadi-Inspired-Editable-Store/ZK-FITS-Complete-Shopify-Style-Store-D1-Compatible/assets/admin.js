@@ -188,6 +188,9 @@
       $("#pageTitle").textContent = titles[tab] || "ZK FITSS";
     }
 
+    if (tab === "orders") {
+      markCustomerOrdersRead();
+    }
     if (tab === "reviews") {
       loadReviews();
     }
@@ -218,6 +221,7 @@
       knownOrderIds = freshOrders.map(order => String(order.id));
       orders = freshOrders;
       settings = data.settings || {};
+      updateOrderUnreadBadge();
 
       renderProducts();
       renderOrders();
@@ -235,6 +239,29 @@
 
     } catch (error) {
       notify(error.message, true);
+    }
+  }
+
+  function updateOrderUnreadBadge() {
+    const badge = $("#orderUnreadBadge");
+    if (!badge) return;
+    const unread = orders.filter(order => !order.admin_read_at).length;
+    badge.textContent = unread > 99 ? "99+" : String(unread);
+    badge.hidden = unread === 0;
+    badge.setAttribute("aria-label", `${unread} unread customer orders`);
+  }
+
+  async function markCustomerOrdersRead() {
+    const unread = orders.filter(order => !order.admin_read_at);
+    if (!unread.length) return;
+    try {
+      await api("/orders/read-all", { method: "POST", body: JSON.stringify({}) });
+      const readAt = new Date().toISOString();
+      orders = orders.map(order => ({ ...order, admin_read_at: order.admin_read_at || readAt }));
+      updateOrderUnreadBadge();
+      renderOrders();
+    } catch (error) {
+      notify("Could not clear order notifications: " + error.message, true);
     }
   }
 
@@ -966,10 +993,12 @@
 
       await loadAdmin();
 
-      if (select.value === "Confirmed") {
-        notify(result.customer_email_sent ? "Order confirmed. Customer confirmation email sent." : "Order confirmed, but customer email was not sent: " + (result.email_message || "Check Resend configuration."), !result.customer_email_sent);
+      if (result.status_changed && result.customer_email_sent) {
+        notify(`Order ${select.value.toLowerCase()}. Customer email sent successfully.`);
+      } else if (result.status_changed) {
+        notify(`Order ${select.value.toLowerCase()}, but customer email was not sent: ${result.email_message || "Check Resend configuration."}`, true);
       } else {
-        notify("Order status updated.");
+        notify("Order status was already " + select.value + "; no duplicate email was sent.");
       }
 
     } catch (error) {

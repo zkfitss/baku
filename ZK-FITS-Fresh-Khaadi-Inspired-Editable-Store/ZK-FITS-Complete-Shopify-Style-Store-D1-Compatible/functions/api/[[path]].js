@@ -1216,6 +1216,15 @@ export async function onRequest({ request, env }) {
       return json({ ok: true });
     }
 
+    // MARK ALL CUSTOMER ORDERS AS READ (admin-authenticated route)
+    if (path[0] === "orders" && path[1] === "read-all" && method === "POST") {
+      await env.DB.prepare(`
+        UPDATE orders SET admin_read_at = COALESCE(admin_read_at, datetime('now'))
+        WHERE admin_read_at IS NULL
+      `).run();
+      return json({ ok: true });
+    }
+
     // DELETE CUSTOMER ORDER (admin-authenticated route)
     if (path[0] === "orders" && path[1] && method === "DELETE") {
       const existing = await env.DB.prepare(
@@ -1233,44 +1242,74 @@ export async function onRequest({ request, env }) {
       return json({ ok: true });
     }
 
-    // UPDATE ORDER STATUS
+    // UPDATE ORDER STATUS AND EMAIL THE CUSTOMER WHEN THE STATUS CHANGES
     if (path[0] === "orders" && path[1] && method === "PUT") {
       const data = await readBody(request);
+      const allowedStatuses = ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"];
+      if (!allowedStatuses.includes(data.status)) return json({ error: "Invalid order status." }, 400);
 
-      const allowedStatuses = [
-        "Pending",
-        "Confirmed",
-        "Shipped",
-        "Delivered",
-        "Cancelled"
-      ];
+      const existing = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(path[1]).first();
+      if (!existing) return json({ error: "Order not found." }, 404);
 
-      if (!allowedStatuses.includes(data.status)) {
-        return json({ error: "Invalid order status." }, 400);
+      const previousStatus = String(existing.status || "Pending");
+      if (previousStatus === data.status) {
+        return json({ ok: true, status: data.status, status_changed: false, customer_email_sent: false, email_message: "The order already has this status; no duplicate email was sent." });
       }
 
-      const existing = await env.DB.prepare(
-        "SELECT * FROM orders WHERE id = ?"
-      ).bind(path[1]).first();
+      await env.DB.prepare("UPDATE orders SET status = ? WHERE id = ?").bind(data.status, path[1]).run();
 
-      if (!existing) {
-        return json({ error: "Order not found." }, 404);
-      }
+      const emailCopy = {
+        Confirmed: {
+          subject: `ZK FITSS - Your order #${existing.id} is confirmed`,
+          heading: "Your order is confirmed!",
+          message: `Dear ${escapeHTML(existing.customer_name)}, your order has been confirmed by ZK FITSS. We will notify you when it is dispatched.`
+        },
+        Shipped: {
+          subject: `ZK FITSS - Your order #${existing.id} has been shipped`,
+          heading: "Your order is on its way!",
+          message: `Dear ${escapeHTML(existing.customer_name)}, your order has been shipped by ZK FITSS and is on its way to you. Please keep your phone available for delivery updates.`
+        },
+        Delivered: {
+          subject: `ZK FITSS - Your order #${existing.id} has been delivered`,
+          heading: "Your order has been delivered!",
+          message: `Dear ${escapeHTML(existing.customer_name)}, our records show that your order has been delivered. Thank you for shopping with ZK FITSS!`
+        },
+        Cancelled: {
+          subject: `ZK FITSS - Your order #${existing.id} has been cancelled`,
+          heading: "Your order has been cancelled",
+          message: `Dear ${escapeHTML(existing.customer_name)}, your order has been cancelled by ZK FITSS. If you have any questions, please contact our customer support team.`
+        }
+      };
 
-      await env.DB.prepare(`
-        UPDATE orders SET status = ? WHERE id = ?
-      `).bind(data.status, path[1]).run();
-
-      let customerEmail = { sent: false, reason: "No confirmation email required for this status." };
-      if (data.status === "Confirmed" && existing.status !== "Confirmed") {
-        const items = parseJSON(existing.items, []);
-        const rows = items.map(item => `<tr><td style="padding:10px;border-bottom:1px solid #eee">${escapeHTML(item.title || item.name || "Product")} ${item.size ? `<br>Size: ${escapeHTML(item.size)}` : ""} ${item.color ? `<br>Colour: ${escapeHTML(item.color)}` : ""}</td><td style="padding:10px;text-align:center">${Number(item.quantity || item.qty || 1)}</td><td style="padding:10px;text-align:right">PKR ${(Number(item.price || 0) * Number(item.quantity || item.qty || 1)).toLocaleString("en-PK")}</td></tr>`).join("");
-        const html = `<div style="font-family:Arial,sans-serif;color:#292521;max-width:640px;margin:auto"><div style="background:#292521;color:white;padding:22px;text-align:center"><h1>ZK FITSS</h1></div><div style="padding:24px"><h2>Your order is confirmed!</h2><p>Dear ${escapeHTML(existing.customer_name)}, your order #${escapeHTML(existing.id)} has been confirmed by ZK FITSS.</p><table style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table><h3 style="text-align:right">Total: PKR ${Number(existing.total || 0).toLocaleString("en-PK")}</h3><p>We will update you when your order is shipped.</p></div></div>`;
+      let customerEmail = { sent: false, reason: "No customer email is sent for this status." };
+      const copy = emailCopy[data.status];
+      if (copy) {
         const settings = await getSettings(env);
-        customerEmail = await sendEmail(env, { to: existing.customer_email, subject: `ZK FITSS - Your order #${existing.id} is confirmed`, html, from: env.EMAIL_FROM || settings.email_from || undefined, replyTo: env.ADMIN_EMAIL || settings.admin_email || DEFAULT_ADMIN_EMAIL });
+        if (settings.order_emails_enabled === "0") {
+          customerEmail = { sent: false, reason: "Order email notifications are disabled in Store Customization." };
+        } else if (!existing.customer_email || !validEmail(existing.customer_email)) {
+          customerEmail = { sent: false, reason: "The customer email address is missing or invalid." };
+        } else {
+          const items = parseJSON(existing.items, []);
+          const rows = items.map(item => `<tr><td style="padding:10px;border-bottom:1px solid #eee">${escapeHTML(item.title || item.name || "Product")}${item.size ? `<br>Size: ${escapeHTML(item.size)}` : ""}${item.color ? `<br>Colour: ${escapeHTML(item.color)}` : ""}</td><td style="padding:10px;text-align:center;border-bottom:1px solid #eee">${Number(item.quantity || item.qty || 1)}</td><td style="padding:10px;text-align:right;border-bottom:1px solid #eee">PKR ${(Number(item.price || 0) * Number(item.quantity || item.qty || 1)).toLocaleString("en-PK")}</td></tr>`).join("");
+          const html = `<div style="font-family:Arial,sans-serif;color:#292521;max-width:640px;margin:auto"><div style="background:#292521;color:#fff;padding:22px;text-align:center"><h1 style="margin:0;letter-spacing:3px">ZK FITSS</h1><p style="margin:6px 0 0">Style with elegance</p></div><div style="padding:24px"><h2>${copy.heading}</h2><p>${copy.message}</p><h3>Order #${escapeHTML(existing.id)}</h3><p><b>Delivery address:</b> ${escapeHTML(existing.address || "")}</p><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:10px">Product</th><th>Qty</th><th style="text-align:right">Price</th></tr></thead><tbody>${rows}</tbody></table><h3 style="text-align:right">Total: PKR ${Number(existing.total || 0).toLocaleString("en-PK")}</h3><p>Thank you for choosing ZK FITSS.</p></div></div>`;
+          customerEmail = await sendEmail(env, {
+            to: existing.customer_email,
+            subject: copy.subject,
+            html,
+            from: env.EMAIL_FROM || settings.email_from || undefined,
+            replyTo: env.ADMIN_EMAIL || settings.admin_email || DEFAULT_ADMIN_EMAIL
+          });
+        }
       }
 
-      return json({ ok: true, customer_email_sent: customerEmail.sent, email_message: customerEmail.reason || "Confirmation email processed." });
+      return json({
+        ok: true,
+        status: data.status,
+        status_changed: true,
+        customer_email_sent: customerEmail.sent,
+        email_message: customerEmail.reason || (customerEmail.sent ? "Customer email sent successfully." : "Customer email could not be sent.")
+      });
     }
 
     // SAVE STORE SETTINGS
