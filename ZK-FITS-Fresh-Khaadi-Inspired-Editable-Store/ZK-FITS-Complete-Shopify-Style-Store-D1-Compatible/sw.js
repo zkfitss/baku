@@ -1,5 +1,5 @@
-const CACHE_NAME = "zk-fits-owner-shell-v1";
-const SHELL = ["/admin.html", "/admin-app.webmanifest", "/assets/admin.css", "/assets/admin.js", "/assets/premium-motion.css", "/assets/premium-motion.js", "/icon-192.png", "/favicon-48.png"];
+const CACHE_NAME = "zk-fits-owner-shell-v2";
+const SHELL = ["/admin.html", "/admin-app.webmanifest", "/assets/admin.css", "/assets/admin.js", "/assets/premium-motion.css", "/assets/premium-motion.js", "/icon-192.png", "/favicon-48.png", "/favicon-128.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
