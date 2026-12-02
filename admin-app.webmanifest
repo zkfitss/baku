@@ -1,0 +1,17 @@
+{
+  "id": "/admin.html",
+  "name": "ZK FITS Owner Dashboard",
+  "short_name": "ZK FITS Owner",
+  "description": "Private ZK FITS store owner dashboard and customer order management.",
+  "start_url": "/admin.html?source=installed-app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8f6f2",
+  "theme_color": "#292522",
+  "categories": ["business", "shopping"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
