@@ -1509,6 +1509,13 @@
       const response = await fetch(`${API}/orders`, { method:"POST", headers:{"Content-Type":"application/json"}, credentials:"same-origin", body:JSON.stringify({...data, items, attribution: window.ZKAnalytics?.getAttribution?.() || {}}) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Unable to place order.");
+      // Send Meta/Google/TikTok purchase only after the server confirms the order.
+      // The API already records its own first-party purchase analytics event.
+      window.dispatchEvent(new CustomEvent("zk:analytics-event", { detail: {
+        event_name: "purchase",
+        value: Number(result.total || result.subtotal || 0),
+        order_id: String(result.id || "")
+      }}));
       localStorage.removeItem(CART_KEY);
       renderCartDrawer();
       form.reset();

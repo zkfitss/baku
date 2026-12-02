@@ -65,5 +65,5 @@
   fetch('/api/store', {credentials:'same-origin'})
     .then(response => { if (!response.ok) throw new Error('Store settings unavailable'); return response.json(); })
     .then(data => init(data.settings || {}))
-    .catch(() => { ready = true; });
+    .catch(() => { init({}); });
 })();
