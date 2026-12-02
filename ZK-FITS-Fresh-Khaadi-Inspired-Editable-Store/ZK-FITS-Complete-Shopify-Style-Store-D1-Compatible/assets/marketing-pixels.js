@@ -16,7 +16,7 @@
       ga4: String(config.marketing_ga4_id || '').trim(),
       googleAds: String(config.marketing_google_ads_id || '').trim(),
       googleAdsLabel: String(config.marketing_google_ads_label || '').trim(),
-      meta: String(config.marketing_meta_pixel_id || '').trim(),
+      meta: String(config.marketing_meta_pixel_id || '1172150415354211').trim(),
       tiktok: String(config.marketing_tiktok_pixel_id || '').trim()
     };
     window.ZK_MARKETING_IDS = ids;
