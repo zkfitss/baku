@@ -498,7 +498,7 @@
       }
     }
 
-    setSocial("socialInstagram", setting("instagram"));
+    setSocial("socialInstagram", setting("instagram", "https://www.instagram.com/zkfitss/"));
     setSocial("socialFacebook", setting("facebook"));
     setSocial("socialTikTok", setting("tiktok"));
 

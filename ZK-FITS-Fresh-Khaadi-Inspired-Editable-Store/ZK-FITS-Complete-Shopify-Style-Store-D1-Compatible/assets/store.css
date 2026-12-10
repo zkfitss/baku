@@ -1818,3 +1818,111 @@ button:disabled {
 .announcement-ticker, .announcement-track, .announcement-group { white-space: nowrap; }
 .announcement-track { gap: 0; }
 .announcement-item { font-size: 11px; line-height: 1.5; padding: 9px 26px; }
+
+
+/* ZK FITSS Instagram feature — positioned directly above the footer. */
+.instagram-feature {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(48px, 7vw, 88px) 22px;
+  background: #f5f1ec;
+  color: #211d1a;
+}
+.instagram-feature-inner {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.2fr .8fr;
+  align-items: center;
+  gap: 48px;
+}
+.instagram-kicker {
+  display: inline-block;
+  margin-bottom: 18px;
+  font-size: 10px;
+  letter-spacing: 2.5px;
+  font-weight: 600;
+}
+.instagram-heading-row { display:flex; align-items:center; gap:14px; }
+.instagram-heading-row h2 {
+  margin: 0;
+  font-family: var(--heading-font-family, inherit);
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1.12;
+  font-weight: 500;
+}
+.instagram-mark {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.instagram-mark-dot { fill: currentColor; stroke: none; }
+.instagram-feature-copy p {
+  max-width: 470px;
+  margin: 18px 0 26px;
+  color: #6d625b;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.instagram-follow-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 22px;
+  border: 1px solid #211d1a;
+  color: #fff;
+  background: #211d1a;
+  text-decoration: none;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  transition: background .25s ease, color .25s ease, transform .25s ease;
+}
+.instagram-follow-button:hover {
+  background: transparent;
+  color: #211d1a;
+  transform: translateY(-2px);
+}
+.instagram-feature-handle {
+  position: relative;
+  width: min(270px, 70vw);
+  aspect-ratio: 1;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #211d1a;
+  text-decoration: none;
+  background: radial-gradient(circle at 35% 30%, #fff 0, #eee5dc 48%, #e2d5c9 100%);
+}
+.instagram-feature-orbit {
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(67, 53, 43, .18);
+  border-radius: 50%;
+}
+.instagram-orbit-two { inset: 25px; border-style: dashed; }
+.instagram-feature-monogram {
+  font-family: Georgia, serif;
+  font-size: clamp(66px, 9vw, 92px);
+  line-height: 1;
+  letter-spacing: -8px;
+  padding-right: 8px;
+}
+.instagram-feature-at {
+  margin-top: 12px;
+  font-size: 10px;
+  letter-spacing: 3px;
+}
+@media (max-width: 700px) {
+  .instagram-feature { padding: 48px 20px; }
+  .instagram-feature-inner { grid-template-columns: 1fr; gap: 34px; text-align: center; }
+  .instagram-heading-row { justify-content: center; }
+  .instagram-feature-copy p { margin-left:auto; margin-right:auto; }
+  .instagram-feature-handle { width: 205px; }
+  .instagram-follow-button { justify-content:center; }
+}
